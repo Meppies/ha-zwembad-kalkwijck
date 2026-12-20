@@ -1,0 +1,48 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Zwembad de Kalkwijck",
+        "description": "Adds the opening hours of swimming pool de Kalkwijck in Hoogezand. They are read from [the municipality's page]({url}). There is nothing to fill in."
+      }
+    },
+    "error": {
+      "cannot_connect": "The page with the opening hours could not be reached. Try again later.",
+      "layout_changed": "The page was reached, but no opening hours table was found on it. The page layout has probably changed."
+    },
+    "abort": {
+      "single_instance_allowed": "Zwembad de Kalkwijck is already set up."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "open": { "name": "Open" },
+      "adjusted_hours": { "name": "Adjusted opening hours" }
+    },
+    "calendar": {
+      "opening_hours": { "name": "Opening hours" }
+    },
+    "sensor": {
+      "closes_at": { "name": "Closes at" },
+      "next_opening": { "name": "Next opening" },
+      "activity": { "name": "Activity" },
+      "slots_today": { "name": "Opening periods today" },
+      "notice": { "name": "Notice" },
+      "last_update": { "name": "Last update" }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "The opening hours page could not be reached: {error}"
+    },
+    "layout_changed": {
+      "message": "No opening hours table was found on the page."
+    }
+  },
+  "issues": {
+    "layout_changed": {
+      "title": "The opening hours page of de Kalkwijck has changed",
+      "description": "The integration reached [the page]({url}) but found no opening hours table on it. The entities are unavailable until the integration is updated. Check for an update, or report it in the issue tracker of the integration."
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Zwembad de Kalkwijck",
+        "description": "Voegt de openingstijden van zwembad de Kalkwijck in Hoogezand toe. Ze worden gelezen van [de pagina van de gemeente]({url}). Er is niets in te vullen."
+      }
+    },
+    "error": {
+      "cannot_connect": "De pagina met de openingstijden is niet bereikbaar. Probeer het later opnieuw.",
+      "layout_changed": "De pagina is bereikt, maar er staat geen tabel met openingstijden op. De opmaak van de pagina is waarschijnlijk gewijzigd."
+    },
+    "abort": {
+      "single_instance_allowed": "Zwembad de Kalkwijck is al ingesteld."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "open": { "name": "Open" },
+      "adjusted_hours": { "name": "Afwijkende openingstijden" }
+    },
+    "calendar": {
+      "opening_hours": { "name": "Openingstijden" }
+    },
+    "sensor": {
+      "closes_at": { "name": "Sluit om" },
+      "next_opening": { "name": "Volgende opening" },
+      "activity": { "name": "Activiteit" },
+      "slots_today": { "name": "Tijdvakken vandaag" },
+      "notice": { "name": "Melding" },
+      "last_update": { "name": "Laatste update" }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "De pagina met openingstijden is niet bereikbaar: {error}"
+    },
+    "layout_changed": {
+      "message": "Er is geen tabel met openingstijden op de pagina gevonden."
+    }
+  },
+  "issues": {
+    "layout_changed": {
+      "title": "De pagina met openingstijden van de Kalkwijck is gewijzigd",
+      "description": "De integratie heeft [de pagina]({url}) bereikt, maar vond er geen tabel met openingstijden op. De entiteiten zijn niet beschikbaar tot de integratie is bijgewerkt. Kijk of er een update is, of meld het in de issue tracker van de integratie."
+    }
+  }
+}

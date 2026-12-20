@@ -1,0 +1,25 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "open": {
+        "default": "mdi:pool",
+        "state": { "off": "mdi:door-closed-lock" }
+      },
+      "adjusted_hours": {
+        "default": "mdi:calendar-check",
+        "state": { "on": "mdi:calendar-alert" }
+      }
+    },
+    "calendar": {
+      "opening_hours": { "default": "mdi:calendar-clock" }
+    },
+    "sensor": {
+      "closes_at": { "default": "mdi:clock-end" },
+      "next_opening": { "default": "mdi:clock-start" },
+      "activity": { "default": "mdi:swim" },
+      "slots_today": { "default": "mdi:timetable" },
+      "notice": { "default": "mdi:bullhorn-outline" },
+      "last_update": { "default": "mdi:update" }
+    }
+  }
+}

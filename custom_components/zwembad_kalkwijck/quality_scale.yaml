@@ -1,0 +1,92 @@
+rules:
+  # Bronze
+  action-setup:
+    status: exempt
+    comment: The integration has no service actions.
+  appropriate-polling: done
+  brands:
+    status: done
+    comment: Images ship in the brand folder of the integration.
+  common-modules: done
+  config-flow-test-coverage: done
+  config-flow:
+    status: done
+    comment: The flow has no fields, so there is nothing for data_description.
+  dependency-transparency:
+    status: exempt
+    comment: No third-party dependencies; the page is parsed with the standard library.
+  docs-actions:
+    status: exempt
+    comment: The integration has no service actions.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  entity-event-setup:
+    status: exempt
+    comment: Entities listen to nothing but the coordinator.
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure: done
+  test-before-setup: done
+  unique-config-entry:
+    status: done
+    comment: single_config_entry in the manifest.
+
+  # Silver
+  action-exceptions:
+    status: exempt
+    comment: The integration has no service actions.
+  config-entry-unloading: done
+  docs-configuration-parameters:
+    status: exempt
+    comment: The integration has no options.
+  docs-installation-parameters:
+    status: exempt
+    comment: The config flow has no fields.
+  entity-unavailable: done
+  integration-owner: done
+  log-when-unavailable: done
+  parallel-updates: done
+  reauthentication-flow:
+    status: exempt
+    comment: The page is public; there is no authentication.
+  test-coverage: done
+
+  # Gold
+  devices: done
+  diagnostics: done
+  discovery-update-info:
+    status: exempt
+    comment: A web page cannot be discovered.
+  discovery:
+    status: exempt
+    comment: A web page cannot be discovered.
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices:
+    status: exempt
+    comment: The integration reads one web page; there are no devices to support.
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices: done
+  entity-category: done
+  entity-device-class: done
+  entity-disabled-by-default: done
+  entity-translations: done
+  exception-translations: done
+  icon-translations: done
+  reconfiguration-flow:
+    status: exempt
+    comment: The config entry holds no settings that could be changed.
+  repair-issues: done
+  stale-devices: done
+
+  # Platinum
+  async-dependency:
+    status: exempt
+    comment: No third-party dependencies.
+  inject-websession: done
+  strict-typing: done
