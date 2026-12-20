@@ -1,10 +1,11 @@
 /* Dashboard card for the Zwembad de Kalkwijck integration. */
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 const CARD_TYPE = "zwembad-kalkwijck-card";
 const WS_TYPE = "zwembad_kalkwijck/schedule";
 const POOL_TZ = "Europe/Amsterdam";
 const REFETCH_MS = 10 * 60 * 1000;
 const TICK_MS = 30 * 1000;
+const TABS = ["hours", "activities", "prices"];
 
 const TEXTS = {
   en: {
@@ -23,11 +24,20 @@ const TEXTS = {
     notice: "Adjusted opening hours",
     remarks: "Good to know",
     source: "Source: midden-groningen.nl",
+    tab_hours: "Opening hours",
+    tab_activities: "Activities",
+    tab_prices: "Prices",
+    no_sessions: "No classes or activities on this day.",
+    holiday: "Holiday activity",
+    closed_day: "Closed on this day",
     loading: "Loading opening hours…",
     not_loaded: "The Zwembad de Kalkwijck integration is not loaded.",
     ed_title: "Title",
     ed_pools: "Pools",
     ed_pools_help: "Leave empty to show every pool.",
+    ed_tabs: "Tabs",
+    ed_tabs_help: "Leave empty to show every tab that has data.",
+    ed_default_tab: "Tab shown first",
     ed_show_days: "Day picker",
     ed_show_periods: "List of periods under the time bar",
     ed_show_notice: "Notice with adjusted hours",
@@ -49,11 +59,20 @@ const TEXTS = {
     notice: "Afwijkende openingstijden",
     remarks: "Goed om te weten",
     source: "Bron: midden-groningen.nl",
+    tab_hours: "Openingstijden",
+    tab_activities: "Activiteiten",
+    tab_prices: "Prijzen",
+    no_sessions: "Geen lessen of activiteiten op deze dag.",
+    holiday: "Vakantieactiviteit",
+    closed_day: "Gesloten op deze dag",
     loading: "Openingstijden laden…",
     not_loaded: "De integratie Zwembad de Kalkwijck is niet geladen.",
     ed_title: "Titel",
     ed_pools: "Baden",
     ed_pools_help: "Leeg laten toont alle baden.",
+    ed_tabs: "Tabbladen",
+    ed_tabs_help: "Leeg laten toont elk tabblad waar gegevens voor zijn.",
+    ed_default_tab: "Tabblad dat eerst getoond wordt",
     ed_show_days: "Dagkiezer",
     ed_show_periods: "Lijst met tijdvakken onder de tijdbalk",
     ed_show_notice: "Melding met afwijkende tijden",
@@ -136,8 +155,30 @@ const STYLE = `
     background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
   .periods li.current { background: color-mix(in srgb, var(--primary-color) 22%, transparent); }
   .periods .label { color: var(--accent-color, #ff9800); font-weight: 600; }
+  .tabs { display: flex; border-bottom: 1px solid var(--divider-color); }
+  .tabs button { font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; flex: 1; padding: 8px 4px;
+    background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px;
+    color: var(--secondary-text-color); }
+  .tabs button[aria-selected="true"] { color: var(--primary-color); border-bottom-color: var(--primary-color); }
+  .sessions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .sessions li { display: flex; gap: 12px; align-items: baseline; padding: 7px 10px; border-radius: 8px;
+    background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); }
+  .sessions li.current { background: color-mix(in srgb, var(--primary-color) 20%, transparent); }
+  .sessions li.special { border-left: 3px solid var(--accent-color, #ff9800); padding-left: 7px; }
+  .sessions .time { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 13px;
+    color: var(--secondary-text-color); min-width: 92px; }
+  .sessions .what { flex: 1; min-width: 0; font-size: 14px; line-height: 1.35; }
+  .sessions .detail { display: block; font-size: 12px; color: var(--secondary-text-color); }
+  .sessions .tag { display: block; font-size: 11px; font-weight: 600; color: var(--accent-color, #ff9800); }
+  .prices h4 { margin: 10px 0 4px; font-size: 14px; font-weight: 600; }
+  .prices h4:first-child { margin-top: 0; }
+  .prices .line { display: flex; gap: 12px; justify-content: space-between; align-items: baseline;
+    padding: 5px 0; font-size: 13px; line-height: 1.35; border-bottom: 1px solid var(--divider-color); }
+  .prices .line:last-child { border-bottom: none; }
+  .prices .amount { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
   .remarks { font-size: 12px; color: var(--secondary-text-color); }
   .remarks ul { margin: 2px 0 0; padding-left: 18px; }
+  .remarks a { color: var(--primary-color); }
   .footer { font-size: 11px; }
   .footer a { color: var(--secondary-text-color); }
   .message { color: var(--secondary-text-color); font-size: 14px; }
@@ -152,6 +193,7 @@ class ZwembadKalkwijckCard extends HTMLElement {
     this._error = null;
     this._fetched = 0;
     this._selected = null;
+    this._tab = null;
     this._timer = null;
   }
 
@@ -161,7 +203,28 @@ class ZwembadKalkwijckCard extends HTMLElement {
 
   /* The editor is a form Home Assistant builds itself: pickers and toggles, nothing typed. */
   static getConfigForm() {
-    const schema = [{ name: "title", selector: { text: {} } }];
+    const schema = [
+      { name: "title", selector: { text: {} } },
+      {
+        name: "tabs",
+        selector: {
+          select: {
+            multiple: true,
+            mode: "list",
+            options: TABS.map((tab) => ({ value: tab, label: text(`tab_${tab}`) })),
+          },
+        },
+      },
+      {
+        name: "default_tab",
+        selector: {
+          select: {
+            mode: "dropdown",
+            options: TABS.map((tab) => ({ value: tab, label: text(`tab_${tab}`) })),
+          },
+        },
+      },
+    ];
     if (shared.pools.length) {
       schema.push({
         name: "pools",
@@ -180,7 +243,8 @@ class ZwembadKalkwijckCard extends HTMLElement {
     return {
       schema,
       computeLabel: (field) => text(`ed_${field.name}`),
-      computeHelper: (field) => (field.name === "pools" ? text("ed_pools_help") : undefined),
+      computeHelper: (field) =>
+        ["pools", "tabs"].includes(field.name) ? text(`ed_${field.name}_help`) : undefined,
     };
   }
 
@@ -188,6 +252,10 @@ class ZwembadKalkwijckCard extends HTMLElement {
     if (config.pools !== undefined && !Array.isArray(config.pools)) {
       throw new Error("pools must be a list of pool keys");
     }
+    if (config.tabs !== undefined && !Array.isArray(config.tabs)) {
+      throw new Error("tabs must be a list of: hours, activities, prices");
+    }
+    if (config.default_tab !== this._config.default_tab) this._tab = null;
     this._config = {
       show_days: true,
       show_periods: true,
@@ -221,7 +289,7 @@ class ZwembadKalkwijckCard extends HTMLElement {
   }
 
   getCardSize() {
-    return 3 + 2 * (this._pools().length || 2);
+    return 4 + 2 * (this._pools().length || 2);
   }
 
   getGridOptions() {
@@ -447,11 +515,108 @@ class ZwembadKalkwijckCard extends HTMLElement {
         el("span", { class: `chip ${status.open ? "open" : "closed"}`, text: status.chip }),
       ]),
       status.sub ? el("div", { class: "sub", text: status.sub }) : null,
-      day.adjusted ? el("div", { class: "sub warn", text: this._t("adjusted") }) : null,
+      day.adjusted && day.slots.length ? el("div", { class: "sub warn", text: this._t("adjusted") }) : null,
       bar,
       el("div", { class: "axis" }, hours),
       this._config.show_periods || !day.slots.length ? periods : null,
     ]);
+  }
+
+  /* Tabs the config asks for, limited to those the server has data for. */
+  _tabs(data) {
+    const available = {
+      hours: true,
+      activities: Boolean(data.has_activities),
+      prices: Boolean(data.prices?.length),
+    };
+    const wanted = this._config.tabs?.length ? this._config.tabs : TABS;
+    const tabs = TABS.filter((tab) => wanted.includes(tab) && available[tab]);
+    return tabs.length ? tabs : ["hours"];
+  }
+
+  _renderTabs(tabs) {
+    return el(
+      "div",
+      { class: "tabs", role: "tablist" },
+      tabs.map((tab) =>
+        el("button", {
+          type: "button",
+          role: "tab",
+          "data-tab": tab,
+          "aria-selected": String(tab === this._tab),
+          text: this._t(`tab_${tab}`),
+          onclick: () => {
+            this._tab = tab;
+            this._render();
+          },
+        })
+      )
+    );
+  }
+
+  _renderSessions(day, data) {
+    const now = Date.now();
+    const sessions = day?.sessions || [];
+    const nodes = [];
+    for (const closed of day?.closed || []) nodes.push(el("div", { class: "sub warn", text: closed }));
+    if (!sessions.length) {
+      nodes.push(el("div", { class: "message", text: this._t("no_sessions") }));
+    } else {
+      nodes.push(
+        el(
+          "ul",
+          { class: "sessions" },
+          sessions.map((session) => {
+            const current = Date.parse(session.start) <= now && now < Date.parse(session.end);
+            const classes = [current ? "current" : "", session.special ? "special" : ""].join(" ").trim();
+            return el("li", { class: classes }, [
+              el("span", { class: "time", text: `${this._time(session.start)}–${this._time(session.end)}` }),
+              el("span", { class: "what" }, [
+                session.special ? el("span", { class: "tag", text: this._t("holiday") }) : null,
+                el("span", { text: session.name }),
+                session.detail ? el("span", { class: "detail", text: session.detail }) : null,
+              ]),
+            ]);
+          })
+        )
+      );
+    }
+    if (sessions.some((session) => session.special)) {
+      for (const programme of data.programmes || []) {
+        nodes.push(
+          el("div", { class: "remarks" }, [
+            el("a", { href: programme.url, target: "_blank", rel: "noopener noreferrer", text: programme.title }),
+            el("ul", {}, programme.notes.map((note) => el("li", { text: note }))),
+          ])
+        );
+      }
+    }
+    return el("div", { class: "pool" }, nodes);
+  }
+
+  /* A bare amount is shown as currency; text such as "vanaf € 11,50" is kept as written. */
+  _price(price) {
+    if (price.amount === null || !/^€\s*[\d.,-]+$/.test(price.text)) return price.text;
+    return new Intl.NumberFormat(this._lang === "nl" ? "nl-NL" : "en-NL", {
+      style: "currency",
+      currency: "EUR",
+    }).format(price.amount);
+  }
+
+  _renderPrices(categories) {
+    const nodes = [];
+    for (const category of categories || []) {
+      nodes.push(el("h4", { text: category.name }));
+      for (const price of category.prices) {
+        nodes.push(
+          el("div", { class: "line" }, [
+            el("span", { text: price.name }),
+            el("span", { class: "amount", text: this._price(price) }),
+          ])
+        );
+      }
+    }
+    return el("div", { class: "prices" }, nodes);
   }
 
   _render() {
@@ -470,30 +635,47 @@ class ZwembadKalkwijckCard extends HTMLElement {
       card.append(el("div", { class: "message", text: message }));
     } else {
       const pools = this._pools();
-      const days = pools[0]?.days || [];
       const clock = this._clock();
+      const days = (data.days || pools[0]?.days || []).map((day, index) => ({
+        ...day,
+        adjusted: day.adjusted || pools.some((pool) => pool.days[index]?.adjusted),
+      }));
       if (!days.some((day) => day.date === this._selected)) {
         this._selected = (days.find((day) => day.date === clock.date) || days[0])?.date || null;
       }
-      const axis = this._axis(pools);
-      const merged = days.map((day, index) => ({
-        date: day.date,
-        adjusted: pools.some((pool) => pool.days[index]?.adjusted),
-      }));
-      if (config.show_notice && data.notice) card.append(this._renderNotice(data.notice));
-      if (config.show_days && days.length) card.append(this._renderDays(merged, this._selected, clock.date));
-      for (const pool of pools) card.append(this._renderPool(pool, this._selected, axis, clock));
-      if (config.show_remarks && data.remarks.length) {
-        card.append(
-          el("div", { class: "remarks" }, [
-            el("span", { text: this._t("remarks") }),
-            el("ul", {}, data.remarks.map((remark) => el("li", { text: remark }))),
-          ])
-        );
+      const tabs = this._tabs(data);
+      if (!tabs.includes(this._tab)) {
+        this._tab = tabs.includes(config.default_tab) ? config.default_tab : tabs[0];
       }
+      if (tabs.length > 1) card.append(this._renderTabs(tabs));
+      const picker = () =>
+        config.show_days && days.length ? this._renderDays(days, this._selected, clock.date) : null;
+
+      if (this._tab === "prices") {
+        card.append(this._renderPrices(data.prices));
+      } else if (this._tab === "activities") {
+        const day = days.find((entry) => entry.date === this._selected) || days[0];
+        card.append(...[picker(), this._renderSessions(day, data)].filter(Boolean));
+      } else {
+        const axis = this._axis(pools);
+        if (config.show_notice && data.notice) card.append(this._renderNotice(data.notice));
+        card.append(...[picker()].filter(Boolean));
+        const chosen = days.find((entry) => entry.date === this._selected);
+        for (const closed of chosen?.closed || []) card.append(el("div", { class: "sub warn", text: closed }));
+        for (const pool of pools) card.append(this._renderPool(pool, this._selected, axis, clock));
+        if (config.show_remarks && data.remarks.length) {
+          card.append(
+            el("div", { class: "remarks" }, [
+              el("span", { text: this._t("remarks") }),
+              el("ul", {}, data.remarks.map((remark) => el("li", { text: remark }))),
+            ])
+          );
+        }
+      }
+      const source = { prices: data.prices_url, activities: data.activities_url }[this._tab] || data.url;
       card.append(
         el("div", { class: "footer" }, [
-          el("a", { href: data.url, target: "_blank", rel: "noopener noreferrer", text: this._t("source") }),
+          el("a", { href: source, target: "_blank", rel: "noopener noreferrer", text: this._t("source") }),
         ])
       );
     }

@@ -16,19 +16,49 @@
   },
   "entity": {
     "binary_sensor": {
-      "open": { "name": "Open" },
-      "adjusted_hours": { "name": "Afwijkende openingstijden" }
+      "open": {
+        "name": "Open"
+      },
+      "adjusted_hours": {
+        "name": "Afwijkende openingstijden"
+      }
     },
     "calendar": {
-      "opening_hours": { "name": "Openingstijden" }
+      "opening_hours": {
+        "name": "Openingstijden"
+      },
+      "activities": {
+        "name": "Lessen en activiteiten"
+      }
     },
     "sensor": {
-      "closes_at": { "name": "Sluit om" },
-      "next_opening": { "name": "Volgende opening" },
-      "activity": { "name": "Activiteit" },
-      "slots_today": { "name": "Tijdvakken vandaag" },
-      "notice": { "name": "Melding" },
-      "last_update": { "name": "Laatste update" }
+      "closes_at": {
+        "name": "Sluit om"
+      },
+      "next_opening": {
+        "name": "Volgende opening"
+      },
+      "activity": {
+        "name": "Activiteit"
+      },
+      "slots_today": {
+        "name": "Tijdvakken vandaag"
+      },
+      "notice": {
+        "name": "Melding"
+      },
+      "last_update": {
+        "name": "Laatste update"
+      },
+      "current_activities": {
+        "name": "Les of activiteit nu"
+      },
+      "next_activity": {
+        "name": "Volgende les of activiteit"
+      },
+      "prices": {
+        "name": "Prijzen"
+      }
     }
   },
   "exceptions": {

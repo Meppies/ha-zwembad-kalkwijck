@@ -5,13 +5,7 @@ from datetime import date, datetime
 import pytest
 
 from custom_components.zwembad_kalkwijck.const import POOL_TZ
-from custom_components.zwembad_kalkwijck.models import (
-    Notice,
-    NoticeItem,
-    Pool,
-    PoolData,
-    Slot,
-)
+from custom_components.zwembad_kalkwijck.models import NoticeItem, Pool, PoolData, Slot
 from custom_components.zwembad_kalkwijck.parser import parse_page
 from custom_components.zwembad_kalkwijck.schedule import (
     events,
@@ -37,24 +31,22 @@ def local(day: int, hour: int, minute: int = 0) -> datetime:
 def test_closure_cuts_periods(data: PoolData) -> None:
     """Thursday 17 December loses 15.30-18.00; a regular Thursday does not."""
     main, warm = data.pools
-    assert slots_for(main, data.notice, date(2026, 12, 17)) == (Slot(600, 870), Slot(1140, 1210))
-    friday = slots_for(main, data.notice, date(2026, 12, 18))
+    assert slots_for(main, data.adjustments, date(2026, 12, 17)) == (Slot(600, 870), Slot(1140, 1210))
+    friday = slots_for(main, data.adjustments, date(2026, 12, 18))
     assert friday == (Slot(420, 870), Slot(1230, 1260, "vrouwenzwemmen"))
-    assert slots_for(warm, data.notice, date(2026, 12, 24)) == warm.week[3]
-    assert is_adjusted(data.notice, date(2026, 12, 17))
-    assert not is_adjusted(data.notice, date(2026, 12, 24))
-    assert not is_adjusted(None, date(2026, 12, 17))
+    assert slots_for(warm, data.adjustments, date(2026, 12, 24)) == warm.week[3]
+    assert is_adjusted(data.adjustments, date(2026, 12, 17))
+    assert not is_adjusted(data.adjustments, date(2026, 12, 24))
+    assert not is_adjusted((), date(2026, 12, 17))
 
 
 def test_closure_splits_and_opening_replaces() -> None:
     """A closure in the middle splits a period; an opening replaces the day."""
     pool = Pool("bad", "Bad", ((Slot(420, 900, "banen"),),) * 7)
     day = date(2026, 12, 21)
-    split = Notice(None, (NoticeItem("x", day, closures=((600, 660),)),), ())
+    split = (NoticeItem("x", day, closures=((600, 660),)),)
     assert slots_for(pool, split, day) == (Slot(420, 600, "banen"), Slot(660, 900, "banen"))
-    replaced = Notice(
-        None, (NoticeItem("x", day, closures=((0, 540),), openings=(Slot(480, 720),)),), ()
-    )
+    replaced = (NoticeItem("x", day, closures=((0, 540),), openings=(Slot(480, 720),)),)
     assert slots_for(pool, replaced, day) == (Slot(540, 720),)
     assert slots_for(pool, replaced, date(2026, 12, 22)) == (Slot(420, 900, "banen"),)
 
@@ -62,33 +54,33 @@ def test_closure_splits_and_opening_replaces() -> None:
 def test_state_open_and_closed(data: PoolData) -> None:
     """Open, between periods, after closing and across back-to-back periods."""
     main = data.pools[0]
-    morning = state_at(main, data.notice, local(21, 8))
+    morning = state_at(main, data.adjustments, local(21, 8))
     assert morning.is_open
     assert morning.activity is None
     assert morning.current_start == local(21, 7)
     assert morning.closes_at == local(21, 13, 15)
     assert morning.next_opening == local(21, 13, 45)
 
-    gap = state_at(main, data.notice, local(21, 13, 30))
+    gap = state_at(main, data.adjustments, local(21, 13, 30))
     assert not gap.is_open
     assert gap.closes_at is None
     assert gap.next_opening == local(21, 13, 45)
 
-    night = state_at(main, data.notice, local(21, 22))
+    night = state_at(main, data.adjustments, local(21, 22))
     assert night.next_opening == local(22, 7)
 
-    tuesday = state_at(main, data.notice, local(22, 11))
+    tuesday = state_at(main, data.adjustments, local(22, 11))
     assert tuesday.closes_at == local(22, 14, 45)
-    assert state_at(main, data.notice, local(22, 14)).activity == "1/2 bad"
-    assert state_at(main, data.notice, local(26, 10, 30)).activity == "oefenuur lessers"
-    assert state_at(main, data.notice, local(26, 9, 30)).closes_at == local(26, 16, 30)
-    assert not state_at(main, data.notice, local(22, 14, 45)).is_open
+    assert state_at(main, data.adjustments, local(22, 14)).activity == "1/2 bad"
+    assert state_at(main, data.adjustments, local(26, 10, 30)).activity == "oefenuur lessers"
+    assert state_at(main, data.adjustments, local(26, 9, 30)).closes_at == local(26, 16, 30)
+    assert not state_at(main, data.adjustments, local(22, 14, 45)).is_open
 
 
 def test_state_without_any_opening() -> None:
     """A pool with an empty week has no next opening."""
     pool = Pool("leeg", "Leeg", ((),) * 7)
-    state = state_at(pool, None, local(21, 8))
+    state = state_at(pool, (), local(21, 8))
     assert not state.is_open
     assert state.next_opening is None
 
@@ -103,7 +95,7 @@ def test_next_change(data: PoolData) -> None:
 def test_events(data: PoolData) -> None:
     """Events cover the range and carry their period."""
     main = data.pools[0]
-    found = events(main, data.notice, local(21, 12), local(22, 8))
+    found = events(main, data.adjustments, local(21, 12), local(22, 8))
     assert [(start, end) for start, end, _ in found] == [
         (local(21, 7), local(21, 13, 15)),
         (local(21, 13, 45), local(21, 14, 45)),

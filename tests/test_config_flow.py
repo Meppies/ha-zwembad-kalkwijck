@@ -9,6 +9,8 @@ from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 
+from .conftest import mock_side_pages
+
 
 async def test_flow_creates_entry(hass: HomeAssistant, mock_page: AiohttpClientMocker) -> None:
     """Confirming the form reads the page and creates the entry."""
@@ -38,6 +40,7 @@ async def test_flow_errors_then_recovers(
     assert result["errors"] == {"base": "layout_changed"}
 
     aioclient_mock.clear_requests()
+    mock_side_pages(aioclient_mock)
     aioclient_mock.get(PAGE_URL, text=page_html)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     await hass.async_block_till_done()

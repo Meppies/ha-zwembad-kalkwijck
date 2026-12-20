@@ -56,24 +56,26 @@ class PoolOpenBinarySensor(PoolEntity, BinarySensorEntity):
 
 
 class AdjustedHoursBinarySensor(CentreEntity, BinarySensorEntity):
-    """On while the page shows a notice with adjusted opening hours."""
+    """On while a notice or a holiday closing day changes the opening hours."""
 
     def __init__(self, coordinator: KalkwijckCoordinator) -> None:
         super().__init__(coordinator, "adjusted_hours")
 
     @property
     def is_on(self) -> bool:
-        """Return whether a notice is shown."""
-        return self.coordinator.data.notice is not None
+        """Return whether a notice or a holiday closing day is published."""
+        data = self.coordinator.data
+        return data.notice is not None or bool(data.adjustments)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        """Return which days the notice changes in the schedule."""
-        if (notice := self.coordinator.data.notice) is None:
+        """Return which days the notice and the holiday programme change."""
+        data = self.coordinator.data
+        if not self.is_on:
             return None
         return {
-            "title": notice.title,
+            "title": data.notice.title if data.notice else None,
             "adjusted_dates": sorted(
-                {item.day.isoformat() for item in notice.items if item.applied and item.day}
+                {item.day.isoformat() for item in data.adjustments if item.applied and item.day}
             ),
         }

@@ -16,19 +16,49 @@
   },
   "entity": {
     "binary_sensor": {
-      "open": { "name": "Open" },
-      "adjusted_hours": { "name": "Adjusted opening hours" }
+      "open": {
+        "name": "Open"
+      },
+      "adjusted_hours": {
+        "name": "Adjusted opening hours"
+      }
     },
     "calendar": {
-      "opening_hours": { "name": "Opening hours" }
+      "opening_hours": {
+        "name": "Opening hours"
+      },
+      "activities": {
+        "name": "Classes and activities"
+      }
     },
     "sensor": {
-      "closes_at": { "name": "Closes at" },
-      "next_opening": { "name": "Next opening" },
-      "activity": { "name": "Activity" },
-      "slots_today": { "name": "Opening periods today" },
-      "notice": { "name": "Notice" },
-      "last_update": { "name": "Last update" }
+      "closes_at": {
+        "name": "Closes at"
+      },
+      "next_opening": {
+        "name": "Next opening"
+      },
+      "activity": {
+        "name": "Activity"
+      },
+      "slots_today": {
+        "name": "Opening periods today"
+      },
+      "notice": {
+        "name": "Notice"
+      },
+      "last_update": {
+        "name": "Last update"
+      },
+      "current_activities": {
+        "name": "Current class or activity"
+      },
+      "next_activity": {
+        "name": "Next class or activity"
+      },
+      "prices": {
+        "name": "Prices"
+      }
     }
   },
   "exceptions": {

@@ -16,10 +16,13 @@ from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 from custom_components.zwembad_kalkwijck.binary_sensor import PoolOpenBinarySensor
 from custom_components.zwembad_kalkwijck.calendar import PoolCalendar
 from custom_components.zwembad_kalkwijck.const import (
+    ACTIVITIES_URL,
     DOMAIN,
     ENTRY_TITLE,
     ISSUE_LAYOUT_CHANGED,
+    OVERVIEW_URL,
     PAGE_URL,
+    PRICES_URL,
     SCAN_INTERVAL,
 )
 from custom_components.zwembad_kalkwijck.diagnostics import (
@@ -41,7 +44,7 @@ from homeassistant.helpers import (
 )
 from homeassistant.util import dt as dt_util
 
-from .conftest import entity_id
+from .conftest import entity_id, mock_side_pages
 
 MAIN = "wedstrijdbad_buitenbad"
 WARM = "warmwaterbad"
@@ -88,7 +91,13 @@ async def test_entities_on_monday_morning(hass: HomeAssistant, entry: MockConfig
     assert len(notice.attributes["remarks"]) == 2
     adjusted = hass.states.get(entity_id(hass, entry, "binary_sensor", "centre_adjusted_hours"))
     assert adjusted is not None
-    assert adjusted.attributes["adjusted_dates"] == ["2026-12-17", "2026-12-18"]
+    assert adjusted.attributes["adjusted_dates"] == [
+        "2026-12-17",
+        "2026-12-18",
+        "2026-12-25",
+        "2026-12-26",
+        "2026-12-31",
+    ]
 
     registry = er.async_get(hass)
     last_update = registry.async_get(entity_id(hass, entry, "sensor", "centre_last_update"))
@@ -131,6 +140,7 @@ async def test_unavailable_and_recovery(
     """A failed fetch makes entities unavailable; the next good one restores them."""
     opened = entity_id(hass, entry, "binary_sensor", f"{MAIN}_open")
     aioclient_mock.clear_requests()
+    mock_side_pages(aioclient_mock)
     aioclient_mock.get(PAGE_URL, exc=ClientError("down"))
     freezer.tick(SCAN_INTERVAL + timedelta(seconds=1))
     async_fire_time_changed(hass, dt_util.utcnow())
@@ -139,6 +149,7 @@ async def test_unavailable_and_recovery(
     assert "could not be reached" in caplog.text
 
     aioclient_mock.clear_requests()
+    mock_side_pages(aioclient_mock)
     aioclient_mock.get(PAGE_URL, text=page_html)
     freezer.tick(SCAN_INTERVAL + timedelta(seconds=1))
     async_fire_time_changed(hass, dt_util.utcnow())
@@ -156,6 +167,7 @@ async def test_layout_change_raises_issue(
     """A page without the table creates a repair issue that clears by itself."""
     issues = ir.async_get(hass)
     aioclient_mock.clear_requests()
+    mock_side_pages(aioclient_mock)
     aioclient_mock.get(PAGE_URL, text="<html><body>Nieuwe website</body></html>")
     freezer.tick(SCAN_INTERVAL + timedelta(seconds=1))
     async_fire_time_changed(hass, dt_util.utcnow())
@@ -163,6 +175,7 @@ async def test_layout_change_raises_issue(
     assert issues.async_get_issue(DOMAIN, ISSUE_LAYOUT_CHANGED) is not None
 
     aioclient_mock.clear_requests()
+    mock_side_pages(aioclient_mock)
     aioclient_mock.get(PAGE_URL, text=page_html)
     freezer.tick(SCAN_INTERVAL + timedelta(seconds=1))
     async_fire_time_changed(hass, dt_util.utcnow())
@@ -191,6 +204,7 @@ async def test_pools_come_and_go(
     """A renamed column removes the old pool's device and adds the new pool."""
     old = entity_id(hass, entry, "binary_sensor", f"{WARM}_open")
     aioclient_mock.clear_requests()
+    mock_side_pages(aioclient_mock)
     aioclient_mock.get(
         PAGE_URL, text=page_html.replace("Openingstijden warmwaterbad", "Openingstijden doelgroepenbad")
     )
@@ -292,6 +306,7 @@ async def test_page_without_notice(
     start = page_html.index('<section class="node__banner"')
     end = page_html.index("</section>") + len("</section>")
     aioclient_mock.get(PAGE_URL, text=page_html[:start] + page_html[end:])
+    mock_side_pages(aioclient_mock, overview="<html><body>Geen vakantie</body></html>")
     freezer.move_to("2026-12-21T07:00:00+00:00")
     config_entry = MockConfigEntry(domain=DOMAIN, title=ENTRY_TITLE, data={})
     config_entry.add_to_hass(hass)
@@ -322,3 +337,121 @@ async def test_entities_of_a_vanished_pool(hass: HomeAssistant, entry: MockConfi
     calendar = PoolCalendar(coordinator, gone)
     assert calendar.event is None
     assert await calendar.async_get_events(hass, dt_util.utcnow(), dt_util.utcnow()) == []
+
+
+async def test_activity_and_price_entities(
+    hass: HomeAssistant, entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """Classes, holiday activities and prices are exposed on the centre device."""
+
+    def get(platform: str, key: str) -> Any:
+        found = hass.states.get(entity_id(hass, entry, platform, key))
+        assert found is not None
+        return found
+
+    assert get("sensor", "centre_current_activities").state == STATE_UNKNOWN
+    upcoming = get("sensor", "centre_next_activity")
+    assert upcoming.state == "2026-12-21T07:30:00+00:00"
+    assert upcoming.attributes["name"] == "Aquabike compleet"
+    prices = get("sensor", "centre_prices")
+    assert prices.state == "34"
+    assert prices.attributes["categories"]["Prijzen recreatief zwemmen 2026"][
+        "Losse baden vanaf 3 jaar"
+    ] == 4.0
+
+    await move_to(hass, freezer, "2026-12-21T08:30:01+01:00")
+    current = get("sensor", "centre_current_activities")
+    assert current.state == "Aquabike compleet"
+    assert current.attributes["sessions"] == [
+        {"start": "08:30", "end": "09:00", "name": "Aquabike compleet", "detail": None, "special": False}
+    ]
+    assert get("calendar", "centre_activities").state == STATE_ON
+
+    calendar = entity_id(hass, entry, "calendar", "centre_activities")
+    response = await hass.services.async_call(
+        "calendar",
+        "get_events",
+        {
+            "entity_id": calendar,
+            "start_date_time": "2026-12-24T00:00:00+01:00",
+            "end_date_time": "2026-12-26T00:00:00+01:00",
+        },
+        blocking=True,
+        return_response=True,
+    )
+    assert response is not None
+    found: Any = response[calendar]["events"]  # type: ignore[index, call-overload]
+    assert [event["summary"] for event in found] == [
+        "Kinderspelletjes",
+        "Finale kampioenschap bommetje en stormbaan",
+        "Aquarobics",
+        "Aquadrums",
+        "Trimzwemmen",
+    ]
+
+    await move_to(hass, freezer, "2026-12-25T11:00:00+01:00")
+    opened = get("binary_sensor", f"{MAIN}_open")
+    assert opened.state == STATE_OFF
+    assert opened.attributes["next_opening"] == datetime.fromisoformat("2026-12-27T10:00:00+01:00")
+    assert get("sensor", f"{MAIN}_slots_today").state == "0"
+    assert get("sensor", f"{MAIN}_slots_today").attributes["adjusted"] is True
+
+
+async def test_side_page_failure_keeps_last_result(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+    page_html: str,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A side page that fails keeps its last data, is logged once and recovers."""
+    prices = entity_id(hass, entry, "sensor", "centre_prices")
+    opened = entity_id(hass, entry, "binary_sensor", f"{MAIN}_open")
+
+    for _ in range(2):
+        aioclient_mock.clear_requests()
+        aioclient_mock.get(PAGE_URL, text=page_html)
+        aioclient_mock.get(OVERVIEW_URL, exc=ClientError("down"))
+        aioclient_mock.get(ACTIVITIES_URL, text="<html><body>Leeg</body></html>")
+        aioclient_mock.get(PRICES_URL, status=500)
+        freezer.tick(SCAN_INTERVAL + timedelta(seconds=1))
+        async_fire_time_changed(hass, dt_util.utcnow())
+        await hass.async_block_till_done()
+
+    assert hass.states.get(prices).state == "34"  # type: ignore[union-attr]
+    assert hass.states.get(opened).state != STATE_UNAVAILABLE  # type: ignore[union-attr]
+    assert len(entry.runtime_data.data.activities) == 7
+    assert len(entry.runtime_data.data.programmes) == 1
+    assert caplog.text.count("Could not read the prices page") == 1
+    assert caplog.text.count("Could not read the activities page") == 1
+    assert caplog.text.count("Could not read the programmes page") == 1
+
+    aioclient_mock.clear_requests()
+    mock_side_pages(aioclient_mock, overview="<html><body>Geen vakantie</body></html>")
+    aioclient_mock.get(PAGE_URL, text=page_html)
+    with caplog.at_level("INFO"):
+        freezer.tick(SCAN_INTERVAL + timedelta(seconds=1))
+        async_fire_time_changed(hass, dt_util.utcnow())
+        await hass.async_block_till_done()
+    assert "The prices page is read again" in caplog.text
+    assert entry.runtime_data.data.programmes == ()
+
+
+async def test_setup_without_side_pages(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, page_html: str
+) -> None:
+    """The integration sets up with opening hours alone when the rest is down."""
+    aioclient_mock.get(PAGE_URL, text=page_html)
+    for url in (OVERVIEW_URL, ACTIVITIES_URL, PRICES_URL):
+        aioclient_mock.get(url, status=503)
+    config_entry = MockConfigEntry(domain=DOMAIN, title=ENTRY_TITLE, data={})
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    prices = hass.states.get(entity_id(hass, config_entry, "sensor", "centre_prices"))
+    assert prices is not None
+    assert prices.state == "0"
+    upcoming = hass.states.get(entity_id(hass, config_entry, "sensor", "centre_next_activity"))
+    assert upcoming is not None
+    assert upcoming.state == STATE_UNKNOWN

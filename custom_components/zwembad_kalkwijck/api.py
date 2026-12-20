@@ -15,11 +15,11 @@ class KalkwijckClient:
     def __init__(self, session: ClientSession) -> None:
         self._session = session
 
-    async def async_fetch(self) -> str:
-        """Return the HTML of the opening hours page."""
+    async def async_fetch(self, url: str = PAGE_URL) -> str:
+        """Return the HTML of a page; the opening hours page by default."""
         try:
             async with self._session.get(
-                PAGE_URL, timeout=ClientTimeout(total=REQUEST_TIMEOUT)
+                url, timeout=ClientTimeout(total=REQUEST_TIMEOUT)
             ) as response:
                 response.raise_for_status()
                 return await response.text()

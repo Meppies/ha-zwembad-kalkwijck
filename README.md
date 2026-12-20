@@ -7,11 +7,18 @@ A Home Assistant custom integration with the opening hours of swimming pool
 de Kalkwijck in Hoogezand (municipality of Midden-Groningen), with sensors to
 build automations on and a dashboard card.
 
-The hours are read from the municipality's page:
-<https://www.midden-groningen.nl/contactgegevens-en-openingstijden-zwembad>.
+Everything is read from the municipality's website:
+
+- opening hours: <https://www.midden-groningen.nl/contactgegevens-en-openingstijden-zwembad>
+- weekly classes: <https://www.midden-groningen.nl/activiteiten-zwembad>
+- prices: <https://www.midden-groningen.nl/prijzen-en-abonnementen-zwembad>
+- holiday programmes: the pages that <https://www.midden-groningen.nl/zwemmen>
+  links to with "vakantie" or "waterpret" in the link, such as "Waterpret in de
+  kerstvakantie 2026/2027"
+
 This project is not affiliated with the municipality or the sports centre.
 
-<img src="https://raw.githubusercontent.com/Meppies/ha-zwembad-kalkwijck/main/docs/images/card-light.png" alt="The card in a light theme" width="360"> <img src="https://raw.githubusercontent.com/Meppies/ha-zwembad-kalkwijck/main/docs/images/card-dark.png" alt="The card in a dark theme" width="360">
+<img src="https://raw.githubusercontent.com/Meppies/ha-zwembad-kalkwijck/main/docs/images/card-light.png" alt="Opening hours tab" width="270"> <img src="https://raw.githubusercontent.com/Meppies/ha-zwembad-kalkwijck/main/docs/images/card-activities.png" alt="Activities tab" width="270"> <img src="https://raw.githubusercontent.com/Meppies/ha-zwembad-kalkwijck/main/docs/images/card-prices.png" alt="Prices tab" width="270">
 
 ## Use cases
 
@@ -19,6 +26,8 @@ This project is not affiliated with the municipality or the sports centre.
 - Get a notification when lane swimming (banenzwemmen) starts.
 - Be told when the municipality announces adjusted opening hours.
 - Show the opening periods in a calendar next to your own agenda.
+- See which class (aquarobics, aquajogging, baby swimming) or holiday activity
+  is on today, and what a ticket costs.
 
 ## What you get
 
@@ -40,7 +49,11 @@ For the sports centre:
 
 | Entity | Type | State |
 |---|---|---|
-| Adjusted opening hours | binary sensor | On while the page shows a notice. Attribute `adjusted_dates`: the dates the notice changes in the schedule. |
+| Adjusted opening hours | binary sensor | On while the page shows a notice or a holiday programme lists a closing day. Attribute `adjusted_dates`: the dates that change in the schedule. |
+| Current class or activity | sensor | Names of the classes and holiday activities running now; unknown when nothing runs. Attribute `sessions`. |
+| Next class or activity | sensor (timestamp) | Start of the next class or holiday activity. Attributes `name` and `ends_at`. |
+| Classes and activities | calendar | Weekly classes and holiday activities as events. |
+| Prices | sensor | Number of prices read. Attribute `categories`: every price table as name → amount in euros. |
 | Notice | sensor | Title of the notice. Attributes: `items`, `paragraphs` and `remarks` ("Goed om te weten"). |
 | Last update | sensor (timestamp, diagnostic) | Last successful read of the page. Disabled by default. |
 
@@ -79,9 +92,14 @@ Custom cards are not listed under "By entity".
 type: custom:zwembad-kalkwijck-card
 ```
 
-It shows, per pool, whether it is open, a time bar for the chosen day with a
-marker for the current time, the periods with their labels, and the notice
-with adjusted hours. A dot on a day marks a day the notice changes.
+The card has three tabs:
+
+- **Opening hours**: per pool whether it is open, a time bar for the chosen
+  day with a marker for the current time, the periods with their labels, and
+  the notice with adjusted hours. A dot on a day marks a day that is changed
+  by the notice or closed in a holiday programme.
+- **Activities**: the classes and holiday activities of the chosen day.
+- **Prices**: every price table of the page.
 
 All options are set in the visual editor:
 
@@ -89,6 +107,8 @@ All options are set in the visual editor:
 |---|---|---|
 | `title` | Zwembad de Kalkwijck | Title of the card. |
 | `pools` | all | List of pool keys to show, for example `[warmwaterbad]`. |
+| `tabs` | all | Which tabs to show: `hours`, `activities`, `prices`. With one tab there is no tab bar, so `tabs: [prices]` gives a price list card. |
+| `default_tab` | `hours` | Tab shown first. |
 | `show_days` | `true` | Day picker for today and the next six days. |
 | `show_periods` | `true` | List of periods under the time bar. |
 | `show_notice` | `true` | Notice with adjusted hours. |
@@ -158,13 +178,23 @@ automation:
           message: "{{ state_attr(trigger.entity_id, 'items') | join('\n') }}"
 ```
 
+Show the price of a single ticket in a template:
+
+```yaml
+{{ state_attr('sensor.sportcentrum_de_kalkwijck_prices', 'categories')
+   ['Prijzen recreatief zwemmen 2026']['Losse baden vanaf 3 jaar'] }}
+```
+
 The entity IDs above are those of an English server; on a Dutch server they
 end in `_activiteit`, `_sluit_om` and `_melding`.
 
 ## How the data is updated
 
-- The page is fetched every 6 hours. This is polling of a public web page;
-  there is no API.
+- The pages are fetched every 6 hours: the opening hours, the activities, the
+  prices, the overview and each holiday programme it links to (at most 3).
+  This is polling of public web pages; there is no API.
+- Only the opening hours page is required. When another page cannot be read,
+  its last result is kept and one warning is logged.
 - Between fetches the entities change on the minute a period starts or ends,
   and at midnight, from the schedule already read.
 - All times are local time in Hoogezand (Europe/Amsterdam), whatever time zone
@@ -184,14 +214,26 @@ such date is taken):
 | "geopend" or "open" with two times | The regular periods of the day are replaced by this one. |
 | Anything else, such as "Geopend vanaf 18.45 uur" without an end time | Shown, not applied. |
 
+## Holiday programmes
+
+A holiday page has tables with a date, an activity and a time. A row with a
+time becomes a holiday activity. A row that says "Gesloten" without a time
+closes every pool on that date and drops that day's classes.
+
 ## Known limitations
+
+- The pages do not say whether the weekly classes go on during school
+  holidays. They are shown every week, except on days a programme marks closed.
+- A holiday activity on a public holiday (such as the "Nieuwjaarsduik" on
+  1 January) is shown, but the opening periods of that day stay those of the
+  regular week, because the page does not say the pool is otherwise closed.
+- A holiday page is found only while the page "Zwemmen" links to it.
+- The pages do not say in which pool a class or activity takes place.
 
 - The page labels only a few periods with an activity. A period without a
   label is simply "open"; the integration cannot tell what happens in it.
 - A notice line applies to every pool, because the page does not say which
   pool it is about.
-- Opening hours around Christmas and New Year are published on another page
-  of the municipality and are not read.
 - The remark "Tijdens het diplomazwemmen is het zwembad gesloten van 10.00 -
   14.30 uur" names no date and is therefore only shown.
 - When the municipality changes the layout of the page, reading it fails until
@@ -229,8 +271,9 @@ uv venv --python 3.14 && uv pip install -r requirements-test.txt
 node --check custom_components/zwembad_kalkwijck/www/zwembad-kalkwijck-card.js
 ```
 
-The test fixture `tests/fixtures/page.html` is the main content of the real
-page as captured on 20 December 2026.
+The test fixtures in `tests/fixtures/` are the main content of the real pages
+as captured on 20 December 2026; two of them are shortened, as their first
+comment says.
 
 ## Licence
 

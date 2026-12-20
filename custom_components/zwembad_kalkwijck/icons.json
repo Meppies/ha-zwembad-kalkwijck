@@ -3,23 +3,53 @@
     "binary_sensor": {
       "open": {
         "default": "mdi:pool",
-        "state": { "off": "mdi:door-closed-lock" }
+        "state": {
+          "off": "mdi:door-closed-lock"
+        }
       },
       "adjusted_hours": {
         "default": "mdi:calendar-check",
-        "state": { "on": "mdi:calendar-alert" }
+        "state": {
+          "on": "mdi:calendar-alert"
+        }
       }
     },
     "calendar": {
-      "opening_hours": { "default": "mdi:calendar-clock" }
+      "opening_hours": {
+        "default": "mdi:calendar-clock"
+      },
+      "activities": {
+        "default": "mdi:calendar-star"
+      }
     },
     "sensor": {
-      "closes_at": { "default": "mdi:clock-end" },
-      "next_opening": { "default": "mdi:clock-start" },
-      "activity": { "default": "mdi:swim" },
-      "slots_today": { "default": "mdi:timetable" },
-      "notice": { "default": "mdi:bullhorn-outline" },
-      "last_update": { "default": "mdi:update" }
+      "closes_at": {
+        "default": "mdi:clock-end"
+      },
+      "next_opening": {
+        "default": "mdi:clock-start"
+      },
+      "activity": {
+        "default": "mdi:waves"
+      },
+      "slots_today": {
+        "default": "mdi:timetable"
+      },
+      "notice": {
+        "default": "mdi:bullhorn-outline"
+      },
+      "last_update": {
+        "default": "mdi:update"
+      },
+      "current_activities": {
+        "default": "mdi:swim"
+      },
+      "next_activity": {
+        "default": "mdi:calendar-arrow-right"
+      },
+      "prices": {
+        "default": "mdi:currency-eur"
+      }
     }
   }
 }

@@ -72,7 +72,7 @@ class PoolEntity(CoordinatorEntity[KalkwijckCoordinator]):
         """Return what the pool is doing right now."""
         if (pool := self.pool) is None:
             return None
-        return state_at(pool, self.coordinator.data.notice, dt_util.utcnow())
+        return state_at(pool, self.coordinator.data.adjustments, dt_util.utcnow())
 
 
 @callback
